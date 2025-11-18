@@ -1,0 +1,113 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dashboard - ShelfCloud</title>
+  <link rel="stylesheet" href="lastlastA.css" />
+  <style>
+    .dash { max-width: 900px; margin: 2rem auto; background:#fff; padding:1.2rem; border-radius:8px; box-shadow:0 2px 10px rgba(0,0,0,0.06); }
+    .dash h2 { margin-bottom: 1rem; }
+    .login-inline { display:flex; gap:10px; margin-bottom:1rem; }
+    .login-inline input { padding:8px; border-radius:6px; border:1px solid #ccc; flex:1; }
+    .login-inline button { padding:8px 12px; border-radius:6px; cursor:pointer; border:none; background:#2ecc71; color:#fff; }
+    .download-list { display:grid; gap:12px; margin-top:1rem; }
+    .dl-card { display:flex; gap:12px; align-items:center; padding:10px; border:1px solid #eee; border-radius:8px; }
+    .dl-card img { width:64px; height:96px; object-fit:cover; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <div class="dash">
+    <h2>Your Dashboard</h2>
+
+    <div style="margin-bottom:12px;">
+      <strong>Login (for dashboard)</strong>
+      <div class="login-inline">
+        <input id="loginEmail" placeholder="Email" />
+        <input id="loginPass" placeholder="Password" type="password" />
+        <button id="btnLogin">Login</button>
+      </div>
+      <div>
+        <small>Or if you registered previously and have an id saved in localStorage, we'll use that automatically.</small>
+      </div>
+    </div>
+
+    <div id="downloadsArea">
+      <h3>Downloaded Books</h3>
+      <div id="downloadList" class="download-list">
+        <p>Login to view your downloads.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const btnLogin = document.getElementById('btnLogin');
+    const loginEmail = document.getElementById('loginEmail');
+    const loginPass = document.getElementById('loginPass');
+    const downloadList = document.getElementById('downloadList');
+
+    async function loadDownloads(userId) {
+      if (!userId) return;
+      try {
+        const res = await fetch('/api/downloads/' + userId);
+        const data = await res.json();
+        if (!res.ok) {
+          downloadList.innerHTML = '<p>Error retrieving downloads.</p>';
+          return;
+        }
+        if (!data.downloads || data.downloads.length === 0) {
+          downloadList.innerHTML = '<p>No downloads yet.</p>';
+          return;
+        }
+        downloadList.innerHTML = '';
+        data.downloads.forEach(d => {
+          const el = document.createElement('div');
+          el.className = 'dl-card';
+          el.innerHTML = `
+            <img src="${d.cover || 'https://via.placeholder.com/64x96?text=No+Cover'}" alt="cover" />
+            <div>
+              <strong>${d.title}</strong><br/>
+              <small>${d.authors ? d.authors.join(', ') : ''}</small><br/>
+              <small>Saved: ${new Date(d.saved_at).toLocaleString()}</small><br/>
+              <a href="${d.infoLink || '#'}" target="_blank">Info</a>
+            </div>
+          `;
+          downloadList.appendChild(el);
+        });
+      } catch (err) {
+        console.error(err);
+        downloadList.innerHTML = '<p>Server error.</p>';
+      }
+    }
+
+    btnLogin.addEventListener('click', async () => {
+      const payload = { email: loginEmail.value.trim(), password: loginPass.value };
+      try {
+        const res = await fetch('/api/login', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.message || 'Login failed');
+          return;
+        }
+        // store user id (simple demo)
+        localStorage.setItem('shelfcloud_userId', data.userId);
+        alert('Login successful');
+        await loadDownloads(data.userId);
+      } catch (err) {
+        console.error(err);
+        alert('Server error');
+      }
+    });
+
+    // if user id present in localStorage, load
+    document.addEventListener('DOMContentLoaded', () => {
+      const stored = localStorage.getItem('shelfcloud_userId');
+      if (stored) {
+        loadDownloads(stored);
+      }
+    });
+  "googleapi.js"</script>
+</body>
+</html>
